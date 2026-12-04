@@ -1,0 +1,28 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+android {
+    namespace 'io.github.sawwik1234.extera'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+
+    defaultConfig {
+        applicationId 'io.github.sawwik1234.extera'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+    }
+}
+
+tasks.register('verifyRustLibraries') {
+    doLast {
+        ['arm64-v8a', 'x86_64'].each { abi ->
+            if (!file("src/main/jniLibs/${abi}/libextera_drafts.so").isFile()) {
+                throw new GradleException("Missing Rust library for ${abi}. Run the cargo ndk command in README.md.")
+            }
+        }
+    }
+}
+tasks.named('preBuild').configure { dependsOn 'verifyRustLibraries' }
