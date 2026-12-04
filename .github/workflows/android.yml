@@ -1,0 +1,30 @@
+name: Android debug APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android and Rust targets
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk --version 3.5.4 --locked
+      - run: cargo test --locked
+      - run: cargo ndk -p 24 -t arm64-v8a -t x86_64 -o app/src/main/jniLibs build --locked --release
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exteragram-rust-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
