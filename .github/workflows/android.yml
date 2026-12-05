@@ -41,3 +41,56 @@ jobs:
           name: exteragram-rust-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exteragram-rust-device-tests
+          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  device:
+    name: Android API ${{ matrix.api }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['29', '37.0']
+    env:
+      IMAGE: system-images;android-${{ matrix.api }};default;x86_64
+    steps:
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '14742923'
+          packages: 'platform-tools'
+      - uses: actions/download-artifact@v4
+        with:
+          name: exteragram-rust-debug
+          path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: exteragram-rust-device-tests
+          path: tests
+      - name: Run device tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'emulator' "$IMAGE"
+          echo no | avdmanager create avd --name compatibility --package "$IMAGE"
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd compatibility -accel on -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+          export ANDROID_SERIAL=emulator-5554
+          for _ in {1..120}; do
+            kill -0 "$emulator_pid" || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          adb install -r apk/app-debug.apk
+          adb install -r tests/app-debug-androidTest.apk
+          adb shell am instrument -w io.github.sawwik1234.extera.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/result.txt"
+          grep -Eq '^OK \([1-9][0-9]* tests?\)' "$RUNNER_TEMP/result.txt"
