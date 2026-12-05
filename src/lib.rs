@@ -1,3 +1,7 @@
+#[cfg(any(target_os = "android", test))]
+mod cache;
+#[cfg(any(target_os = "android", test))]
+mod telegram;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::Path;

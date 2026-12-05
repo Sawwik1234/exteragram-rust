@@ -13,19 +13,29 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '9.3.1'
       - uses: android-actions/setup-android@v3
         with:
+          cmdline-tools-version: '14742923'
           packages: 'platform-tools'
       - name: Install Android and Rust targets
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.2.12479018"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-          rustup target add aarch64-linux-android x86_64-linux-android
+          rustup target add armv7-linux-androideabi aarch64-linux-android x86_64-linux-android
           cargo install cargo-ndk --version 3.5.4 --locked
       - run: cargo test --locked
-      - run: cargo ndk -p 24 -t arm64-v8a -t x86_64 -o app/src/main/jniLibs build --locked --release
-      - run: gradle assembleDebug
+      - run: cargo ndk -p 29 -t armeabi-v7a -t arm64-v8a -t x86_64 -o app/src/main/jniLibs build --locked --release
+      - run: gradle assembleDebug assembleDebugAndroidTest
+      - name: Check APK compatibility
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/apksigner" verify "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/extera-badging.txt"
+          grep -Fx "sdkVersion:'29'" "$RUNNER_TEMP/extera-badging.txt"
+          grep -Fx "targetSdkVersion:'37'" "$RUNNER_TEMP/extera-badging.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: exteragram-rust-debug
