@@ -124,3 +124,24 @@ pub extern "system" fn Java_io_github_sawwik1234_extera_Telegram_cached(
         std::ptr::null_mut()
     })
 }
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_sawwik1234_extera_PluginsActivity_nativeRequest(
+    mut env: JNIEnv,
+    _: JClass,
+    directory: JString,
+    command: JString,
+) -> jstring {
+    let run = || -> anyhow::Result<jstring> {
+        let directory: String = env.get_string(&directory)?.into();
+        let command: String = env.get_string(&command)?.into();
+        let reply = crate::plugins::request(Path::new(&directory), &command)?;
+        Ok(env.new_string(reply.to_string())?.into_raw())
+    };
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
+        .unwrap_or_else(|_| Err(anyhow::anyhow!("Не удалось прочитать плагин")))
+        .unwrap_or_else(|error| {
+            let _ = env.throw_new("java/io/IOException", error.to_string());
+            std::ptr::null_mut()
+        })
+}

@@ -596,6 +596,7 @@ public final class MainActivity extends ClientActivity {
     }
     if (page.equals("auth") || page.equals("start")) menu.add("Параметры API");
     menu.add("Локальный черновик");
+    menu.add("Плагины");
     menu.add("Тема");
     if (stage.equals("ready")) menu.add("Выйти из аккаунта");
     return true;
@@ -603,6 +604,10 @@ public final class MainActivity extends ClientActivity {
 
   @Override
   public boolean onOptionsItemSelected(MenuItem item) {
+    if ("Плагины".contentEquals(item.getTitle())) {
+      startActivity(new Intent(this, PluginsActivity.class));
+      return true;
+    }
     if (busy) return true;
     String name = item.getTitle().toString();
     switch (name) {
