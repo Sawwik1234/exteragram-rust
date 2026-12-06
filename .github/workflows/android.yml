@@ -77,7 +77,11 @@ jobs:
         run: |
           set -euo pipefail
           sdkmanager 'emulator' "$IMAGE"
-          echo no | avdmanager create avd --name compatibility --package "$IMAGE"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name compatibility --package "$IMAGE" --device pixel_2 --path "$ANDROID_AVD_HOME/compatibility.avd"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx compatibility
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd compatibility -accel on -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator_pid=$!

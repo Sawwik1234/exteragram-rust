@@ -19,6 +19,14 @@
 
 Это версия 0.2.0. Звонки, секретные чаты, пуш-уведомления при закрытом приложении и совместимость с плагинами оригинального exteraGram пока отсутствуют.
 
+## Исходники exteraGram для переноса
+
+Ориентир для переноса функций и проверки совместимости — [полная Android-сборка exteraGram, ревизия `b4d852f`](https://github.com/exteraSquad/exteraGram/tree/b4d852f48f2734a0bee1a74a0939be621612262a).
+
+- [Функции exteraGram](https://github.com/exteraSquad/exteraGram/tree/b4d852f48f2734a0bee1a74a0939be621612262a/TMessagesProj/src/main/java/com/exteragram/messenger) включают настройки, оформление, переводчик и экспорт сообщений.
+- [Android-движок плагинов](https://github.com/exteraSquad/exteraGram/tree/b4d852f48f2734a0bee1a74a0939be621612262a/TMessagesProj/src/full/java/com/exteragram/messenger/plugins) содержит `PluginsController.kt` и `PythonPluginsEngine.kt` для управления плагинами и запуска Python-кода.
+- [Python SDK](https://github.com/exteraSquad/exteraGram/tree/b4d852f48f2734a0bee1a74a0939be621612262a/plugins-pysdk/src) определяет интерфейс `BasePlugin`, настройки и вызовы Android-клиента. [Пример файла .plugin](https://github.com/exteraSquad/exteraGram/blob/b4d852f48f2734a0bee1a74a0939be621612262a/plugins-pysdk/examples/partial_hooks_demo.plugin) показывает плагин, который обращается к конкретным Java-классам Telegram. Для совместимости с такими плагинами Rust-клиенту нужно воспроизвести и эти точки взаимодействия.
+
 ## Сборка
 
 Нужны JDK 17, Gradle 9.3.1, Android SDK Platform 37.0, Build Tools 37.0.0, NDK 27.2.12479018 и актуальный стабильный Rust. Задайте ANDROID_HOME и ANDROID_NDK_HOME. Для debug-сборки API-ключи не требуются.
