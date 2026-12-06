@@ -1,3 +1,5 @@
+mod elyx;
+
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use rustpython_parser::{ast, lexer::lex, Mode, Parse, StringKind, Tok};
 use serde::{Deserialize, Serialize};
@@ -81,14 +83,13 @@ fn read_assignment(fields: &mut BTreeMap<String, String>, statement: &str) {
 }
 
 // Read top-level literal declarations. Never evaluate imports, decorators or plugin code.
-fn manifest(source: &str) -> Result<Manifest> {
+fn python_fields(source: &str) -> Result<BTreeMap<String, String>> {
     let mut fields = BTreeMap::new();
     let mut indent = 0usize;
     let mut beginning = true;
     let mut start = None;
     let mut nesting = 0usize;
     let mut count = 0usize;
-    let digest = Sha256::digest(source.as_bytes());
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
     for token in lex(source, Mode::Module) {
         let (token, range) = token.map_err(|e| anyhow!("Ошибка в файле Python: {}", e.error))?;
@@ -135,13 +136,26 @@ fn manifest(source: &str) -> Result<Manifest> {
         }
         beginning = false;
     }
+    Ok(fields)
+}
+
+fn manifest(bytes: &[u8]) -> Result<Manifest> {
+    let (mut fields, format) = if bytes.starts_with(b"PK\x03\x04") {
+        (elyx::fields(bytes)?, "Elyx")
+    } else {
+        let text = std::str::from_utf8(bytes)
+            .context("Ожидается текстовый файл .plugin в UTF-8 или архив Elyx")?;
+        (python_fields(text)?, "Python")
+    };
+    fields.insert("format".into(), format.into());
+    let digest = Sha256::digest(bytes);
     let id = fields
         .get("id")
-        .context("В файле отсутствует строка __id__")?;
+        .context("В описании отсутствует ID плагина")?;
     ensure!(valid_id(id), "ID должен начинаться с латинской буквы и содержать 2–32 символа: буквы, цифры, дефис или подчёркивание");
     ensure!(
         fields.get("name").is_some_and(|s| !s.trim().is_empty()),
-        "В файле отсутствует название __name__"
+        "В описании отсутствует название плагина"
     );
     if let Some(v) = fields.remove("min_version") {
         fields
@@ -154,12 +168,11 @@ fn manifest(source: &str) -> Result<Manifest> {
     })
 }
 
-fn load_source(path: &Path) -> Result<String> {
-    let mut source = String::new();
+fn load_source(path: &Path) -> Result<Vec<u8>> {
+    let mut source = Vec::new();
     File::open(path)?
         .take(SOURCE_LIMIT + 1)
-        .read_to_string(&mut source)
-        .context("Плагин должен быть текстовым файлом UTF-8")?;
+        .read_to_end(&mut source)?;
     ensure!((source.len() as u64) <= SOURCE_LIMIT, "Файл больше 8 МиБ");
     Ok(source)
 }
@@ -234,7 +247,7 @@ pub fn request(directory: &Path, request: &str) -> Result<serde_json::Value> {
                 let mut out = File::create(&temp)?;
                 serde_json::to_writer(&mut out, &info)?;
                 out.write_all(b"\n")?;
-                out.write_all(source.as_bytes())?;
+                out.write_all(&source)?;
                 out.sync_all()?;
                 drop(out);
                 fs::rename(temp, destination)?;
@@ -282,7 +295,7 @@ raise RuntimeError('plugin body must never run')
 
     #[test]
     fn reads_static_fields_and_ignores_nested_or_dynamic_values() {
-        let item = manifest(SAMPLE).unwrap();
+        let item = manifest(SAMPLE.as_bytes()).unwrap();
         assert_eq!(item.fields["name"], "Демо");
         assert_eq!(item.fields["id"], "A-test_2");
         assert_eq!(item.fields["description"], "Первая строка\nвторая строка");
@@ -290,15 +303,18 @@ raise RuntimeError('plugin body must never run')
         assert_eq!(item.fields["app_version"], ">=12.5");
         assert!(!item.fields.contains_key("author"));
         assert_eq!(
-            manifest(&format!("{SAMPLE}__app_version__ = '>13'"))
+            manifest(format!("{SAMPLE}__app_version__ = '>13'").as_bytes())
                 .unwrap()
                 .fields["app_version"],
             ">13"
         );
         let text = "\u{feff}__id__ = 'xx'\r\n__name__ = 'Last line'";
-        assert_eq!(manifest(text).unwrap().fields["name"], "Last line");
+        assert_eq!(
+            manifest(text.as_bytes()).unwrap().fields["name"],
+            "Last line"
+        );
         for bad in ["../escape", "a", "_abc", "Код", "x/y"] {
-            assert!(manifest(&SAMPLE.replace("A-test_2", bad)).is_err());
+            assert!(manifest(SAMPLE.replace("A-test_2", bad).as_bytes()).is_err());
         }
     }
 

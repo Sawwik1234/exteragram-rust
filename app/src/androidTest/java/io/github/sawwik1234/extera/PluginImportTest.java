@@ -17,6 +17,8 @@ import androidx.test.uiautomator.Until;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -25,13 +27,31 @@ public class PluginImportTest {
   private static final long TIMEOUT = 10000;
 
   @Test
-  public void previewsSavesReopensAndDeletesAPluginWithoutSigningIn() throws Exception {
+  public void previewsSavesReopensAndDeletesPython() throws Exception {
+    importAndRemove(false);
+  }
+
+  @Test
+  public void previewsSavesReopensAndDeletesElyx() throws Exception {
+    importAndRemove(true);
+  }
+
+  private void importAndRemove(boolean archive) throws Exception {
     Context context = ApplicationProvider.getApplicationContext();
-    File file = File.createTempFile("example-", ".plugin", context.getCacheDir());
+    File file = File.createTempFile("example-", archive ? ".elyx" : ".plugin", context.getCacheDir());
     String id = "example" + Long.toHexString(System.nanoTime());
     String title = "Пример · " + id;
     String source = "__id__ = '" + id + "'\n__name__ = 'Пример'\n__author__ = 'local-test'\n";
-    Files.write(file.toPath(), source.getBytes(StandardCharsets.UTF_8));
+    if (archive) {
+      try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(file.toPath()))) {
+        zip.putNextEntry(new ZipEntry("metainfo.yml"));
+        String metadata = "id: " + id + "\nname: Пример\nauthor: local-test\n";
+        zip.write(metadata.getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+      }
+    } else {
+      Files.write(file.toPath(), source.getBytes(StandardCharsets.UTF_8));
+    }
     UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
     try (ActivityScenario<PluginsActivity> screen = ActivityScenario.launch(PluginsActivity.class)) {
       assertTrue(device.wait(Until.hasObject(By.clazz("android.widget.Button").enabled(true)), TIMEOUT));

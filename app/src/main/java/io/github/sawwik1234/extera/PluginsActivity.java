@@ -46,7 +46,7 @@ public final class PluginsActivity extends ClientActivity {
     root.setPadding(pad, pad, pad, pad);
     root.setOrientation(LinearLayout.VERTICAL);
     pick = new Button(this);
-    pick.setText("Добавить файл .plugin");
+    pick.setText("Добавить плагин");
     pick.setAllCaps(false);
     pick.setOnClickListener(v -> {
       Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -184,7 +184,7 @@ public final class PluginsActivity extends ClientActivity {
 
   private static String description(JSONObject p) {
     StringBuilder s = new StringBuilder("ID: ").append(p.optString("id"));
-    String[][] labels = {{"version", "Версия"}, {"author", "Автор"},
+    String[][] labels = {{"format", "Формат"}, {"version", "Версия"}, {"author", "Автор"},
         {"app_version", "exteraGram"}, {"sdk_version", "SDK"}, {"requirements", "Зависимости"}};
     for (String[] field : labels) {
       String value = p.optString(field[0]);
